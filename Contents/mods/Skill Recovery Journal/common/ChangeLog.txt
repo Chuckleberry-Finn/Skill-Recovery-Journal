@@ -358,3 +358,15 @@ Tweak: Ledger loading failures now always print a warning to the console.
 Tweak: Recipes are synced once per chunk instead of once per recipe.
 Refactor: Removed old B41 context menu code.
 [ ------ ]
+
+[ 12/11/26 ]
+Tweak: Ledgers now use the new mod storage API (getModStorage) when the game provides it, older builds still use the previous file functions.
+ - New ledgers save to Zomboid/mod_storage/skillrecoveryjournal/, existing ledgers in Zomboid/Lua/SkillRecoveryJournal/ are still read and are copied over when loaded.
+ - The old files are left in place as a backup.
+Fix: Usernames starting with a reserved device name followed by a dot (CON., NUL., COM1., etc) are now escaped properly for the filename.
+Fix: Non-ASCII characters in usernames (Chinese, Japanese, Korean, Russian, Thai, etc) are now actually escaped in ledger filenames.
+ - Existing ledgers saved under the unescaped name are still found and are copied to the new name, the old file is left in place.
+Fix: A ledger that fails to load is no longer overwritten with an empty one, and journals using it no longer have their display wiped.
+ - Malformed ledgers are copied to a .bak file next to the original, a warning is printed with the path.
+Fix: Journals with an empty stored username could not be read by anyone (including the owner) with the Username/SteamID protection enabled.
+[ ------ ]

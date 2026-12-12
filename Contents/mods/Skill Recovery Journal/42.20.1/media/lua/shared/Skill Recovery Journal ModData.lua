@@ -329,7 +329,8 @@ function jp.parseString(p)
 			p.pos = p.pos+1
 		else parts[#parts+1]=c p.pos=p.pos+1 end
 	end
-	error("unterminated string")
+	p.err = "unterminated string"
+	return nil
 end
 
 function jp.parseObject(p)
@@ -340,16 +341,19 @@ function jp.parseObject(p)
 	while p.pos <= p.len do
 		jp.skip(p)
 		local key = jp.parseString(p)
+		if p.err then return nil end
 		jp.skip(p)
 		p.pos = p.pos+1
 		jp.skip(p)
 		t[key] = jp.parseValue(p)
+		if p.err then return nil end
 		jp.skip(p)
 		local c = p.str:sub(p.pos,p.pos)
 		p.pos = p.pos+1
-		if c=='}' then return t elseif c~=',' then error("expected ',' or '}'") end
+		if c=='}' then return t elseif c~=',' then p.err = "expected ',' or '}'" return nil end
 	end
-	error("unterminated object")
+	p.err = "unterminated object"
+	return nil
 end
 
 function jp.parseArray(p)
@@ -360,12 +364,14 @@ function jp.parseArray(p)
 	while p.pos <= p.len do
 		jp.skip(p)
 		t[#t+1] = jp.parseValue(p)
+		if p.err then return nil end
 		jp.skip(p)
 		local c = p.str:sub(p.pos,p.pos)
 		p.pos = p.pos+1
-		if c==']' then return t elseif c~=',' then error("expected ',' or ']'") end
+		if c==']' then return t elseif c~=',' then p.err = "expected ',' or ']'" return nil end
 	end
-	error("unterminated array")
+	p.err = "unterminated array"
+	return nil
 end
 
 function jp.parseValue(p)
@@ -380,14 +386,17 @@ function jp.parseValue(p)
 	else
 		local numStr = p.str:match("^-?%d+%.?%d*[eE]?[+%-]?%d*", p.pos)
 		if numStr then p.pos=p.pos+#numStr return tonumber(numStr) end
-		error("unexpected character '"..c.."' at pos "..p.pos)
+		p.err = "unexpected character '"..c.."' at pos "..p.pos
+		return nil
 	end
 end
 
 local function jsonDecode(str)
 	if not str or str == "" then return nil end
 	local p = {str=str, pos=1, len=#str}
-	return jp.parseValue(p)
+	local result = jp.parseValue(p)
+	if p.err then return nil, p.err end
+	return result
 end
 
 

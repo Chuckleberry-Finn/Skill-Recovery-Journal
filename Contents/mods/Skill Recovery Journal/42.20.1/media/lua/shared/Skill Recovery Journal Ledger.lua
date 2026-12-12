@@ -11,18 +11,22 @@ local LEDGER_NAMESPACE = "SkillRecoveryJournal"
 local userStates  = {}   -- username -> { journals }
 local loadedUsers = {}   -- username -> true
 local existsOnDisk = {}  -- username -> true, ONLY set when a real file was actually found and loaded
+local loadFailed = {}    -- username -> true, a file was found but could not be read or parsed; never overwritten this session
 
 
-local function sanitizeUsername(username)
+local function sanitizeUsername(username, keepNonASCII)
     if not username or username == "" then return "_unclaimed" end
     local s = tostring(username)
     s = s:gsub("%.%.", "")
     s = s:gsub("[<>:\"/\\|%?%*%c]", "_")
     s = s:gsub("[%s%.]+$", "")
+    if not keepNonASCII then
+        s = s:gsub("[^\1-\127]", function(c) return string.format("%%%04X", string.byte(c)) end)
+    end
     if s == "" then return "_unclaimed" end
     local reserved = { CON=true, PRN=true, AUX=true, NUL=true }
     for i = 1, 9 do reserved["COM"..i] = true reserved["LPT"..i] = true end
-    if reserved[s:upper()] then s = "_" .. s end
+    if reserved[s:match("^[^%.]*"):upper()] then s = "_" .. s end
     if #s > 100 then s = s:sub(1, 100) end
     return s
 end
@@ -75,9 +79,9 @@ local function getSavePathPrefix()
 end
 
 
-local function filePathWithExt(username, ext)
+local function filePathWithExt(username, ext, keepNonASCII)
     local sep = (type(getFileSeparator) == "function" and getFileSeparator()) or "/"
-    return LEDGER_NAMESPACE .. sep .. getSavePathPrefix() .. sanitizeUsername(username) .. "." .. ext
+    return LEDGER_NAMESPACE .. sep .. getSavePathPrefix() .. sanitizeUsername(username, keepNonASCII) .. "." .. ext
 end
 
 local function filePath(username)
@@ -86,6 +90,18 @@ end
 
 local function legacyFilePath(username)
     return filePathWithExt(username, "txt")
+end
+
+
+local function openReader(path)
+    if getModStorage then return getModStorage():reader(path) end
+    return getFileReader(path, false)
+end
+
+
+local function openWriter(path)
+    if getModStorage then return getModStorage():writer(path) end
+    return getFileWriter(path, true, false)
 end
 
 
@@ -115,8 +131,13 @@ local function saveUsername(username)
     local u = userStates[username]
     if not u then return end
 
+    if loadFailed[username] then
+        print("SRJ WARNING: refused to save " .. filePath(username) .. ", the existing ledger failed to load and will not be overwritten")
+        return
+    end
+
     local encoded = SRJ_ModDataHandler.jsonEncode(u)
-    local writer = getFileWriter(filePath(username), true, false)
+    local writer = openWriter(filePath(username))
     if not writer then
         print("SRJ ERROR: could not open " .. filePath(username) .. " for writing")
         return
@@ -128,24 +149,19 @@ end
 
 
 local function tryLoadLedger(path, requireNonEmptyJournals)
-    local okRead, raw = pcall(readAllAndClose, getFileReader(path, false))
-    if not (okRead and raw) then
-        if not okRead then
-            print("SRJ ERROR: exception reading " .. path .. ": " .. tostring(raw))
-            print("SRJ WARNING: " .. path .. " could not be read, a fresh ledger will be used and will overwrite this file on next save")
-        end
-        return nil
-    end
+    local raw = readAllAndClose(openReader(path))
+    if not raw then return nil end
 
-    local okParse, parsed = pcall(SRJ_ModDataHandler.jsonDecode, raw)
-    if not okParse then
-        print("SRJ ERROR: exception parsing " .. path .. ": " .. tostring(parsed))
-        print("SRJ WARNING: " .. path .. " is malformed, a fresh ledger will be used and will overwrite this file on next save")
-        return nil
-    end
-    if not (parsed and parsed.journals) then
-        print("SRJ WARNING: " .. path .. " has no journals table, a fresh ledger will be used and will overwrite this file on next save")
-        return nil
+    local parsed, parseError = SRJ_ModDataHandler.jsonDecode(raw)
+    if not (type(parsed) == "table" and parsed.journals) then
+        if parseError then print("SRJ ERROR: could not parse " .. path .. ": " .. tostring(parseError)) end
+        local backupWriter = openWriter(path .. ".bak")
+        if backupWriter then
+            backupWriter:write(raw)
+            backupWriter:close()
+        end
+        print("SRJ WARNING: " .. path .. " is malformed, it will not be overwritten this session, contents copied to " .. path .. ".bak")
+        return nil, true
     end
     if requireNonEmptyJournals then
         local hasAny = false
@@ -169,7 +185,7 @@ local function ensureUserLoaded(username)
     local legacyPath = legacyFilePath(username)
     local currentPath = filePath(username)
 
-    local parsed = tryLoadLedger(legacyPath, true)
+    local parsed, legacyFailed = tryLoadLedger(legacyPath, true)
     if parsed then
         userStates[username] = parsed
         loadedUsers[username] = true
@@ -177,7 +193,7 @@ local function ensureUserLoaded(username)
         if getDebug() then print("SRJ Ledger: loaded " .. legacyPath) end
 
         saveUsername(username)
-        local neutralWriter = getFileWriter(legacyPath, true, false)
+        local neutralWriter = openWriter(legacyPath)
         if neutralWriter then
             neutralWriter:write("")
             neutralWriter:close()
@@ -187,17 +203,34 @@ local function ensureUserLoaded(username)
         return userStates[username]
     end
 
-    parsed = tryLoadLedger(currentPath, false)
+    local currentFailed
+    parsed, currentFailed = tryLoadLedger(currentPath, false)
     if parsed then
         userStates[username] = parsed
         loadedUsers[username] = true
         existsOnDisk[username] = true
         if getDebug() then print("SRJ Ledger: loaded " .. currentPath) end
+        if getModStorage then saveUsername(username) end
         return userStates[username]
+    end
+
+    local unescapedFailed
+    local unescapedPath = filePathWithExt(username, "json", true)
+    if unescapedPath ~= currentPath and not currentFailed then
+        parsed, unescapedFailed = tryLoadLedger(unescapedPath, false)
+        if parsed then
+            userStates[username] = parsed
+            loadedUsers[username] = true
+            existsOnDisk[username] = true
+            saveUsername(username)
+            print("SRJ Ledger: migrated " .. unescapedPath .. " -> " .. currentPath .. ", the old file was left in place")
+            return userStates[username]
+        end
     end
 
     userStates[username] = freshUserState()
     loadedUsers[username] = true
+    loadFailed[username] = (legacyFailed or currentFailed or unescapedFailed) or nil
     return userStates[username]
 end
 
@@ -431,6 +464,7 @@ function SRJ_Ledger.syncDisplay(item, player)
     if not isAuthoritative() then return end
     local rec = SRJ_Ledger.getJournalRecord(item, player)
     local srj = item:getModData()["SRJ"]
+    if loadFailed[srj.routingKey] then return end
 
     local recipeCount = 0
     for _ in pairs(rec.learnedRecipes) do recipeCount = recipeCount + 1 end
@@ -502,7 +536,7 @@ function SRJ_Ledger.adminDeleteJournalRecord(username, ledgerID)
     if type(ledgerID) ~= "string" then return false end
 
     local u = ensureUserLoaded(username)
-    if not u.journals[ledgerID] then return false end
+    if loadFailed[username] or not u.journals[ledgerID] then return false end
 
     u.journals[ledgerID] = nil
     saveUsername(username)

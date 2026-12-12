@@ -24,13 +24,12 @@ function SRJ.handleIdentity(player, JMD)
 		journalID["steamID"] = pSteamID
 	end
 
-	if protections == 1 and (isClient() or isServer()) then
-		if pUsername and journalID["username"] and (journalID["username"] ~= pUsername) then
+	if protections == 1 and (isClient() or isServer()) and pUsername and pUsername ~= "" then
+		local storedUsername = journalID["username"]
+		if storedUsername and storedUsername ~= "" and (storedUsername ~= pUsername) then
 			return false
 		end
-		if pUsername and (not journalID["username"]) then
-			journalID["username"] = pUsername
-		end
+		journalID["username"] = pUsername
 	end
 
 	return true
