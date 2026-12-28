@@ -52,7 +52,7 @@ function SRJ.checkStaticConditions(player, JMD, doReading)
 end
 
 
-function  SRJ.handleKills(durationData, player, journalModData, doReading)
+function  SRJ.handleKills(durationData, player, journalModData, doReading, readXP)
 
     local zKillGainRate = durationData.rates.zKills
     local sKillGainRate = durationData.rates.sKills
@@ -64,13 +64,17 @@ function  SRJ.handleKills(durationData, player, journalModData, doReading)
         local oldZKills = 0
 		local newZKills = 0
 		if doReading then
-            oldZKills = player:getZombieKills() or 0
-			newZKills = zKillGainRate + oldZKills
-			newZKills = math.min(newZKills, journalModData.kills.Zombie)
-			player:setZombieKills(newZKills) 
-			if isServer() then
-				sendServerCommand(player, "SkillRecoveryJournal", "zKills", {kills = newZKills})
-			end
+            local readZKills = readXP.kills.Zombie or (((player:getZombieKills() or 0) >= (journalModData.kills.Zombie or 0)) and journalModData.kills.Zombie) or 0
+            local added = math.min(math.max(1, math.floor(zKillGainRate)), (journalModData.kills.Zombie or 0) - readZKills)
+            if added > 0 then
+                oldZKills = player:getZombieKills() or 0
+                newZKills = oldZKills + added
+                player:setZombieKills(newZKills)
+                readXP.kills.Zombie = readZKills + added
+                if isServer() then
+                    sendServerCommand(player, "SkillRecoveryJournal", "zKills", {kills = newZKills})
+                end
+            end
 		else
             oldZKills = journalModData.kills.Zombie or 0
 			newZKills = zKillGainRate + oldZKills
@@ -84,13 +88,17 @@ function  SRJ.handleKills(durationData, player, journalModData, doReading)
         local oldSKills = 0
 		local newSKills = 0
 		if doReading then
-            oldSKills = player:getSurvivorKills() or 0
-		 	newSKills = sKillGainRate + oldSKills
-			newSKills = math.min(newSKills, journalModData.kills.Survivor)
-			player:setSurvivorKills(newSKills)
-			if isServer() then
-				sendServerCommand(player, "SkillRecoveryJournal", "sKills", {kills = newSKills})
-			end
+            local readSKills = readXP.kills.Survivor or (((player:getSurvivorKills() or 0) >= (journalModData.kills.Survivor or 0)) and journalModData.kills.Survivor) or 0
+            local added = math.min(math.max(1, math.floor(sKillGainRate)), (journalModData.kills.Survivor or 0) - readSKills)
+            if added > 0 then
+                oldSKills = player:getSurvivorKills() or 0
+                newSKills = oldSKills + added
+                player:setSurvivorKills(newSKills)
+                readXP.kills.Survivor = readSKills + added
+                if isServer() then
+                    sendServerCommand(player, "SkillRecoveryJournal", "sKills", {kills = newSKills})
+                end
+            end
 		else
             oldSKills = journalModData.kills.Survivor or 0
 		 	newSKills = sKillGainRate + oldSKills
@@ -341,7 +349,7 @@ function SRJ.processJournalTick(self, player, JMD, doReading)
     -- KILLS
     local killsEnabled = self.durationData.kills.Zombie > 0 or self.durationData.kills.Survivor > 0
     if killsEnabled and not self.killsComplete then
-        local zombies, survivors = SRJ.handleKills(self.durationData, player, JMD, doReading)
+        local zombies, survivors = SRJ.handleKills(self.durationData, player, JMD, doReading, readXP)
 
         if getDebug() and self.updates % 20 == 0 then
             print("SRJ KILLS DEBUG: gainedZ=" .. tostring(zombies) .. " gainedS=" .. tostring(survivors)

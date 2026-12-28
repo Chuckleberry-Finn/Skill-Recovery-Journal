@@ -303,10 +303,17 @@ function SRJ.calculateReadWriteRates(player, item, timeFactor, gainedRecipes, ga
     durationData.kills.Zombie = gainedZombieKills
     durationData.kills.Survivor = gainedSurvivorKills
     
-    if gainedZombieKills > 0 or gainedSurvivorKills > 0 then
+    durationData.rates.zKills = 0
+    durationData.rates.sKills = 0
+
+    if gainedZombieKills > 0 then
         durationData.rates.zKills = math.max(1, math.min(gainedZombieKills, math.floor(1.05^math.sqrt(gainedZombieKills)))) * actionTimeMulti
+        durationData.intervals = math.max(durationData.intervals, math.ceil(gainedZombieKills / durationData.rates.zKills))
+    end
+
+    if gainedSurvivorKills > 0 then
         durationData.rates.sKills = math.max(1, math.min(gainedSurvivorKills, math.floor(1.05^math.sqrt(gainedSurvivorKills)))) * actionTimeMulti
-        durationData.intervals = math.max(durationData.intervals, math.max(math.ceil(gainedZombieKills / durationData.rates.zKills), math.ceil(gainedSurvivorKills / durationData.rates.sKills)))
+        durationData.intervals = math.max(durationData.intervals, math.ceil(gainedSurvivorKills / durationData.rates.sKills))
     end
 
     durationData.durationTime = durationData.intervals * updateInterval * 60 * 60 * 3

@@ -370,3 +370,10 @@ Fix: A ledger that fails to load is no longer overwritten with an empty one, and
  - Malformed ledgers are copied to a .bak file next to the original, a warning is printed with the path.
 Fix: Journals with an empty stored username could not be read by anyone (including the owner) with the Username/SteamID protection enabled.
 [ ------ ]
+
+[ 12/28/26 ]
+Fix: Reading a journal could set your zombie/survivor kills lower, down to the journal's value, if you already had more kills than the journal.
+ - Reading now adds the journal's kills on top of your current kills, and tracks how many have been recovered so they aren't added again on later reads.
+ - Characters that already read a journal before this fix (and have at least as many kills as it) won't have the kills added a second time.
+Fix: Transcribing could lower the zombie kills stored in a journal to your current count when only survivor kills were new (and vice versa).
+[ ------ ]
