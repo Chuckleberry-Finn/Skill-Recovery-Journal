@@ -23,6 +23,7 @@
     "IGUI_Rename": "Hernoemen",
     "IGUI_JournalXPUsedUp": "Het schrift is te versleten om te lezen... (XP opgebruikt)",
     "IGUI_CraftCategory_SkillJournal": "Dagboek voor herstel van vaardigheden",
+    "IGUI_CraftingCategories_SkillJournal": "Dagboek voor herstel van vaardigheden",
     "IGUI_ItemCat_SkillJournal": "Vaardigheidsdagboek",
     "IGUI_GainedXPText": "Herstelbare XP",
     "IGUI_DeductedXP": "Onherstelbare XP",

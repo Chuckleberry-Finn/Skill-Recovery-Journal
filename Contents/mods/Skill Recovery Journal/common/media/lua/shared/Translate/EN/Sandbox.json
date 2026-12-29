@@ -33,7 +33,7 @@
     "Sandbox_SkillRecoveryJournalCraftRecipeNeedLearn": "Journal Recipe Needs Learning",
     "Sandbox_SkillRecoveryJournalCraftRecipeNeedLearn_tooltip": "If set to true, crafting the journal requires learning the recipe.\\n\\nCurrently there is no way to learn it, making the recipe uncraftable.",
     "Sandbox_SkillRecoveryJournalModDataTrack": "Track ModData Values",
-    "Sandbox_SkillRecoveryJournalModDataTrack_tooltip": "USE WITH CAUTION.\\n\\nExample syntax: ModDataKey1|ModDataKey2\\nTranscription will store a copy of the corresponding table from the player's mod data. \\nThis can create significant issues if the data is large.\\n If you're not sure what any of this means, ignore it, and leave blank.",
+    "Sandbox_SkillRecoveryJournalModDataTrack_tooltip": "USE WITH CAUTION.\\n\\nExample syntax: ModDataKey1|ModDataKey2:add|ModDataKey3:merge\\nTranscription will store a copy of the corresponding value from the player's mod data. \\nBy default reading replaces the reader's value. :add adds numbers together (once per journal), :merge combines tables keeping the reader's other entries.\\nThis can create significant issues if the data is large.\\n If you're not sure what any of this means, ignore it, and leave blank.",
     "Sandbox_SkillRecoveryJournalKillsTrack": "Zombie/Survivor Kills Recovery Percentage",
     "Sandbox_SkillRecoveryJournalKillsTrack_tooltip": "Recovery percentage for Zombie and Survivor Kills.<br>Set this to -1 to use the General Skill Recovery Percentage.",
     "Sandbox_SkillRecoveryJournal_SecurityFeatures": "Account Security Protections",

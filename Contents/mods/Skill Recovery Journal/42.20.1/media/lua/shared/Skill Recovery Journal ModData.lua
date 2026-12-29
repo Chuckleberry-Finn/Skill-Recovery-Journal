@@ -177,74 +177,8 @@ function SRJ_ModDataHandler.getPassiveLevels(player)
 end
 
 
-local function utf8Codepoints(s)
-	local codepoints = {}
-	local i = 1
-	local len = #s
-	while i <= len do
-		local b1 = s:byte(i)
-		if b1 < 0x80 then
-			codepoints[#codepoints+1] = b1
-			i = i + 1
-		elseif b1 >= 0xC0 and b1 < 0xE0 and i+1 <= len then
-			local b2 = s:byte(i+1)
-			codepoints[#codepoints+1] = ((b1 - 0xC0) * 0x40) + (b2 - 0x80)
-			i = i + 2
-		elseif b1 >= 0xE0 and b1 < 0xF0 and i+2 <= len then
-			local b2, b3 = s:byte(i+1), s:byte(i+2)
-			codepoints[#codepoints+1] = ((b1 - 0xE0) * 0x1000) + ((b2 - 0x80) * 0x40) + (b3 - 0x80)
-			i = i + 3
-		elseif b1 >= 0xF0 and b1 < 0xF8 and i+3 <= len then
-			local b2, b3, b4 = s:byte(i+1), s:byte(i+2), s:byte(i+3)
-			codepoints[#codepoints+1] = ((b1 - 0xF0) * 0x40000) + ((b2 - 0x80) * 0x1000) + ((b3 - 0x80) * 0x40) + (b4 - 0x80)
-			i = i + 4
-		else
-			codepoints[#codepoints+1] = b1
-			i = i + 1
-		end
-	end
-	return codepoints
-end
-
-
-local function utf8Encode(cp)
-	if cp < 0x80 then
-		return string.char(cp)
-	elseif cp < 0x800 then
-		return string.char(0xC0 + math.floor(cp / 0x40), 0x80 + (cp % 0x40))
-	elseif cp < 0x10000 then
-		return string.char(
-			0xE0 + math.floor(cp / 0x1000),
-			0x80 + (math.floor(cp / 0x40) % 0x40),
-			0x80 + (cp % 0x40)
-		)
-	else
-		return string.char(
-			0xF0 + math.floor(cp / 0x40000),
-			0x80 + (math.floor(cp / 0x1000) % 0x40),
-			0x80 + (math.floor(cp / 0x40) % 0x40),
-			0x80 + (cp % 0x40)
-		)
-	end
-end
-
-
 local function jsonEscapeString(s)
-	local codepoints = utf8Codepoints(s)
-	local parts = {}
-	for _, cp in ipairs(codepoints) do
-		if cp < 0x80 then
-			parts[#parts+1] = string.char(cp)
-		elseif cp <= 0xFFFF then
-			parts[#parts+1] = string.format("\\u%04x", cp)
-		else
-			local cp2 = cp - 0x10000
-			local hi = 0xD800 + math.floor(cp2 / 0x400)
-			local lo = 0xDC00 + (cp2 % 0x400)
-			parts[#parts+1] = string.format("\\u%04x\\u%04x", hi, lo)
-		end
-	end
-	return table.concat(parts)
+	return (s:gsub("[^\1-\127]", function(c) return string.format("\\u%04x", string.byte(c)) end))
 end
 
 
@@ -254,7 +188,8 @@ local function jsonEncode(val, depth)
 	if val == nil then return "null"
 	elseif t == "boolean" then return val and "true" or "false"
 	elseif t == "number" then
-		if val == math.floor(val) and val == val then return string.format("%.0f", val)
+		if val ~= val or val == math.huge or val == -math.huge then return "0" end
+		if val == math.floor(val) then return string.format("%.0f", val)
 		else return tostring(val) end
 	elseif t == "string" then
 		local escaped = val:gsub('\\','\\\\'):gsub('"','\\"'):gsub('\n','\\n'):gsub('\r','\\r'):gsub('\t','\\t')
@@ -306,21 +241,9 @@ function jp.parseString(p)
 			elseif e=='r'  then parts[#parts+1]='\r'
 			elseif e=='t'  then parts[#parts+1]='\t'
 			elseif e=='u'  then
-				local hex1 = p.str:sub(p.pos+1, p.pos+4)
-				local cp1 = tonumber(hex1, 16)
-				if cp1 and cp1 >= 0xD800 and cp1 <= 0xDBFF and p.str:sub(p.pos+5,p.pos+5)=='\\' and p.str:sub(p.pos+6,p.pos+6)=='u' then
-					local hex2 = p.str:sub(p.pos+7, p.pos+10)
-					local cp2 = tonumber(hex2, 16)
-					if cp2 and cp2 >= 0xDC00 and cp2 <= 0xDFFF then
-						local combined = 0x10000 + (cp1 - 0xD800) * 0x400 + (cp2 - 0xDC00)
-						parts[#parts+1] = utf8Encode(combined)
-						p.pos = p.pos + 10
-					else
-						parts[#parts+1] = utf8Encode(cp1)
-						p.pos = p.pos + 4
-					end
-				elseif cp1 then
-					parts[#parts+1] = utf8Encode(cp1)
+				local cp = tonumber(p.str:sub(p.pos+1, p.pos+4), 16)
+				if cp then
+					parts[#parts+1] = string.char(cp)
 					p.pos = p.pos + 4
 				else
 					parts[#parts+1] = 'u'
@@ -437,14 +360,47 @@ function SRJ_ModDataHandler.getReadXP(player)
     pMD.readXP = pMD.readXP or {}
     pMD.readXP.flat = pMD.readXP.flat or {}
     pMD.readXP.kills = pMD.readXP.kills or {}
+    pMD.readXP.recovered = pMD.readXP.recovered or {}
+    pMD.readXP.recoveredFlat = pMD.readXP.recoveredFlat or {}
+    pMD.readXP.modDataAdded = pMD.readXP.modDataAdded or {}
     return pMD.readXP
 end
 
 
 SRJ_ModDataHandler.customKeys = {}
+SRJ_ModDataHandler.customRules = {}
 function SRJ_ModDataHandler.parseSandBoxOption()
     local option = SandboxVars.SkillRecoveryJournal.ModDataTrack
-    for key in string.gmatch(option, "([^|]+)") do table.insert(SRJ_ModDataHandler.customKeys, key) end
+    for entry in string.gmatch(option, "([^|]+)") do
+        local key, rule = entry:match("^%s*([^:]-)%s*:%s*(%a+)%s*$")
+        key = key or entry:match("^%s*(.-)%s*$")
+        if key ~= "" then
+            table.insert(SRJ_ModDataHandler.customKeys, key)
+            rule = rule and string.lower(rule)
+            SRJ_ModDataHandler.customRules[key] = ((rule == "add" or rule == "merge") and rule) or "replace"
+        end
+    end
+end
+
+
+local function copyValue(value)
+    if type(value) == "table" then return copyTable(value) end
+    return value
+end
+
+
+local function mergeValue(current, incoming, add)
+    if type(incoming) == "table" then
+        if type(current) ~= "table" then return copyTable(incoming) end
+        for k,v in pairs(incoming) do
+            current[k] = mergeValue(current[k], v, add)
+        end
+        return current
+    end
+    if add and type(incoming) == "number" and type(current) == "number" then
+        return current + incoming
+    end
+    return incoming
 end
 
 
@@ -457,7 +413,7 @@ function SRJ_ModDataHandler.returnCapturedKeys(journalData)
     local data = {}
     for _,key in pairs(SRJ_ModDataHandler.customKeys) do
         local valueFromKey = journalData and journalData.pModData and journalData.pModData[key]
-        if valueFromKey then
+        if valueFromKey ~= nil then
             table.insert(data, key)
         end
     end
@@ -486,7 +442,7 @@ function SRJ_ModDataHandler.hasModDataToTransfer(player, journalRecord, doReadin
 end
 
 
-function SRJ_ModDataHandler.copyDataToPlayer(player, journalRecord)
+function SRJ_ModDataHandler.copyDataToPlayer(player, journalRecord, ledgerID)
     local sandbox = SandboxVars.SkillRecoveryJournal.ModDataTrack
     if (not sandbox) or (sandbox == "") then return end
 
@@ -495,21 +451,35 @@ function SRJ_ModDataHandler.copyDataToPlayer(player, journalRecord)
     local data = {}
 
     local playerData = player:getModData()
+    local modDataAdded = SRJ_ModDataHandler.getReadXP(player).modDataAdded
+    local alreadyAdded = ledgerID and modDataAdded[ledgerID]
 
     for _,key in pairs(SRJ_ModDataHandler.customKeys) do
         local valueFromKey = journalRecord and journalRecord.pModData and journalRecord.pModData[key]
-        local value = valueFromKey and copyTable(valueFromKey)
-        if value then
-            playerData[key] = value
-            table.insert(data, key)
+        if valueFromKey ~= nil then
+            local rule = SRJ_ModDataHandler.customRules[key]
+            if rule == "add" then
+                if not alreadyAdded then
+                    playerData[key] = mergeValue(playerData[key], valueFromKey, true)
+                    table.insert(data, key)
+                end
+            elseif rule == "merge" then
+                playerData[key] = mergeValue(playerData[key], valueFromKey, false)
+                table.insert(data, key)
+            else
+                playerData[key] = copyValue(valueFromKey)
+                table.insert(data, key)
+            end
         end
     end
+
+    if ledgerID then modDataAdded[ledgerID] = true end
 
     return data
 end
 
 
-function SRJ_ModDataHandler.copyDataToJournal(player, journalRecord)
+function SRJ_ModDataHandler.copyDataToJournal(player, journalRecord, ledgerID)
     local sandbox = SandboxVars.SkillRecoveryJournal.ModDataTrack
     if (not sandbox) or (sandbox == "") then return end
 
@@ -518,18 +488,31 @@ function SRJ_ModDataHandler.copyDataToJournal(player, journalRecord)
     local data = {}
 
     local playerData = player:getModData()
+    local modDataAdded = SRJ_ModDataHandler.getReadXP(player).modDataAdded
+    local alreadyAdded = ledgerID and modDataAdded[ledgerID]
 
     for _,key in pairs(SRJ_ModDataHandler.customKeys) do
+        local rule = SRJ_ModDataHandler.customRules[key]
+        local journalValue = journalRecord.pModData and journalRecord.pModData[key]
 
-        local valueFromKey = playerData and playerData[key]
-        local value = valueFromKey and copyTable(valueFromKey)
+        if rule == "add" and journalValue ~= nil and not alreadyAdded then
+            playerData[key] = mergeValue(playerData[key], journalValue, true)
+        end
 
-        if value then
+        local valueFromKey = playerData[key]
+
+        if valueFromKey ~= nil then
             journalRecord.pModData = journalRecord.pModData or {}
-            journalRecord.pModData[key] = value
+            if rule == "merge" then
+                journalRecord.pModData[key] = mergeValue(journalValue, valueFromKey, false)
+            else
+                journalRecord.pModData[key] = copyValue(valueFromKey)
+            end
             table.insert(data, key)
         end
     end
+
+    if ledgerID then modDataAdded[ledgerID] = true end
 
     return data
 end

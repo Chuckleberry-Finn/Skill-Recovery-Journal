@@ -36,10 +36,16 @@ function SRJ.calculateGainedSkill(player, perk, startingLevels, deductibleXP, fl
 
 			if recoverableXP > 0 then
 				local normalizedScale = SRJ.xpHandler.getSkillXPNormalizeScale(perkID) or 1
+				local readXP = SRJ.ledger.getReadXPAny(player)
+				local recovered = (readXP and readXP.recovered and readXP.recovered[perkID]) or 0
+				local recoveredFlat = (readXP and readXP.recoveredFlat and readXP.recoveredFlat[perkID]) or 0
+				local traitMultiplier, xpBoostMultiplier = SRJ.xpHandler.fetchMultipliers(player, perk)
 				local flatPortion = math.min(flatXP[perkID] or 0, recoverableXP)
 				local boostedPortion = recoverableXP - flatPortion
-				local gainedXP = floorTo2(SRJ.xpHandler.unBoostXP(player, perk, boostedPortion) * recoveryPercentage * normalizedScale)
-				local flatGained = floorTo2(flatPortion * recoveryPercentage * normalizedScale)
+				local recoveredPortion = math.min(recovered * traitMultiplier * xpBoostMultiplier, boostedPortion)
+				local recoveredFlatPortion = math.min(recoveredFlat, flatPortion)
+				local gainedXP = floorTo2(SRJ.xpHandler.unBoostXP(player, perk, boostedPortion - recoveredPortion) * recoveryPercentage * normalizedScale + SRJ.xpHandler.unBoostXP(player, perk, recoveredPortion))
+				local flatGained = floorTo2((flatPortion - recoveredFlatPortion) * recoveryPercentage * normalizedScale + recoveredFlatPortion)
 				return (gainedXP > 0 and gainedXP) or nil, (flatGained > 0 and flatGained) or nil
 			end
 		end
@@ -73,6 +79,27 @@ function SRJ.calculateAllGainedSkills(player)
 	end
 
 	return gainedXP, flatGainedXP
+end
+
+
+function SRJ.isRecipeSkillLearned(recipeID)
+	local craftRecipe = getScriptManager():getCraftRecipe(recipeID)
+	return craftRecipe and (craftRecipe:getAutoLearnAnySkillCount() > 0 or craftRecipe:getAutoLearnAllSkillCount() > 0) or false
+end
+
+
+function SRJ.getGainedMagazines(player, exclude)
+	local gainedMagazines = {}
+	local alreadyReadBook = player:getAlreadyReadBook()
+	for i=0, alreadyReadBook:size()-1 do
+		local fullType = alreadyReadBook:get(i)
+		local magazineScript = getScriptManager():getItem(fullType)
+		local magazineRecipes = magazineScript and magazineScript:getLearnedRecipes()
+		if magazineRecipes and not magazineRecipes:isEmpty() and (not exclude or exclude[fullType] ~= true) then
+			table.insert(gainedMagazines, fullType)
+		end
+	end
+	return gainedMagazines
 end
 
 
@@ -117,7 +144,7 @@ function SRJ.getGainedRecipes(player, exclude)
 	--- return iterable list
 	local returnedGainedRecipes = {}
 	for recipeID,_ in pairs(gainedRecipes) do
-		if not exclude or exclude[recipeID] ~= true then
+		if (not exclude or exclude[recipeID] ~= true) and not SRJ.isRecipeSkillLearned(recipeID) then
 			table.insert(returnedGainedRecipes, recipeID)
 		end
 	end

@@ -289,8 +289,9 @@ function SRJ_Ledger.migrateReadXPIfNeeded(player)
 
     if u.readXP then
         local stampCount = 0
+        local ownStamp = pMD.SRJLifeStamp
         for stampKey, rec in pairs(u.readXP) do
-            if type(rec) == "table" then
+            if type(rec) == "table" and stampKey == ownStamp then
                 stampCount = stampCount + 1
                 for skill, val in pairs(rec) do
                     if skill == "flat" or skill == "kills" then
@@ -419,7 +420,7 @@ function SRJ_Ledger.getJournalRecord(item, player)
 
     if not ledgerID then
         return {
-            identity = {}, gainedXP = {}, flatGainedXP = {}, learnedRecipes = {},
+            identity = {}, gainedXP = {}, flatGainedXP = {}, learnedRecipes = {}, readMagazines = {},
             kills = {}, pModData = {}, lastInteracted = {},
             usedXP = { flat = {} },
         }
@@ -433,6 +434,7 @@ function SRJ_Ledger.getJournalRecord(item, player)
     rec.gainedXP = rec.gainedXP or {}
     rec.flatGainedXP = rec.flatGainedXP or {}
     rec.learnedRecipes = rec.learnedRecipes or {}
+    rec.readMagazines = rec.readMagazines or {}
     rec.kills = rec.kills or {}
     rec.pModData = rec.pModData or {}
     rec.lastInteracted = rec.lastInteracted or {}

@@ -168,6 +168,8 @@ function SRJ.processJournalTick(self, player, JMD, doReading)
     local readXP = self.readXP or SRJ.ledger.getReadXP(player) or { flat = {}, kills = {} }
     readXP.flat = readXP.flat or {}
     readXP.kills = readXP.kills or {}
+    readXP.recovered = readXP.recovered or {}
+    readXP.recoveredFlat = readXP.recoveredFlat or {}
 
     if processXpMap then
         for perkID, perkXP in pairs(processXpMap) do
@@ -195,6 +197,7 @@ function SRJ.processJournalTick(self, player, JMD, doReading)
                             if resulting > JMD.gainedXP[perkID] then
                                 changesMade = true
                                 JMD.gainedXP[perkID] = resulting
+                                JMD.usedXP[perkID] = nil
                                 readXP[perkID] = floorTo2(math.max(resulting, currentXP))
 
                                 local skillName = "IGUI_perks_" .. perkID
@@ -241,6 +244,7 @@ function SRJ.processJournalTick(self, player, JMD, doReading)
                             if newReadXP > currentXP then
                                 readXP[perkID] = newReadXP
                                 JMD.usedXP[perkID] = floorTo2((JMD.usedXP[perkID] or 0) + rate)
+                                readXP.recovered[perkID] = floorTo2((readXP.recovered[perkID] or 0) + rate)
 
                                 local addedXP = SRJ.xpHandler.reBoostXP(player, perk, rate)
                                 SRJ.modDataHandler.setSRJAddingFlatXP(true)
@@ -278,6 +282,7 @@ function SRJ.processJournalTick(self, player, JMD, doReading)
                     if resulting > JMD.flatGainedXP[perkID] then
                         changesMade = true
                         JMD.flatGainedXP[perkID] = resulting
+                        JMD.usedXP.flat[perkID] = nil
                         readFlatXP[perkID] = floorTo2(math.max(resulting, currentFlatXP))
 
                         local skillName = "IGUI_perks_" .. perkID
@@ -331,6 +336,7 @@ function SRJ.processJournalTick(self, player, JMD, doReading)
                         if newReadFlatXP > currentFlatXP then
                             readFlatXP[perkID] = newReadFlatXP
                             JMD.usedXP.flat[perkID] = floorTo2((JMD.usedXP.flat[perkID] or 0) + flatRate)
+                            readXP.recoveredFlat[perkID] = floorTo2((readXP.recoveredFlat[perkID] or 0) + flatRate)
                             addXpNoMultiplier(player, perk, flatRate / SRJ.xpHandler.getExerciseMultiplier(player, perk))
                             changesMade = true
 
@@ -347,6 +353,31 @@ function SRJ.processJournalTick(self, player, JMD, doReading)
     end
 
     -- KILLS
+    local magazineList = self.gainedMagazines
+    if magazineList and #magazineList > 0 then
+        changesMade = true
+        for _,fullType in pairs(magazineList) do
+            if doReading then
+                if not player:getAlreadyReadBook():contains(fullType) then
+                    player:getAlreadyReadBook():add(fullType)
+                end
+                local magazineScript = getScriptManager():getItem(fullType)
+                local magazineRecipes = magazineScript and magazineScript:getLearnedRecipes()
+                if magazineRecipes then
+                    for i=0, magazineRecipes:size()-1 do
+                        player:learnRecipe(magazineRecipes:get(i))
+                    end
+                end
+            else
+                JMD.readMagazines[fullType] = true
+            end
+        end
+        self.gainedMagazines = nil
+        if doReading and isServer() then
+            sendSyncPlayerFields(player, 0x00000005)
+        end
+    end
+
     local killsEnabled = self.durationData.kills.Zombie > 0 or self.durationData.kills.Survivor > 0
     if killsEnabled and not self.killsComplete then
         local zombies, survivors = SRJ.handleKills(self.durationData, player, JMD, doReading, readXP)
@@ -377,7 +408,8 @@ function SRJ.processJournalTick(self, player, JMD, doReading)
     if doReading then
         if not self.modDataReadComplete then
             self.modDataReadComplete = true
-            local data = SRJ.modDataHandler.copyDataToPlayer(player, JMD)
+            local srj = self.item:getModData()["SRJ"]
+            local data = SRJ.modDataHandler.copyDataToPlayer(player, JMD, srj and srj.ledgerID)
             if data and #data > 0 then
                 for _, id in pairs(data) do
                     table.insert(self.changesBeingMade, id)
@@ -388,7 +420,8 @@ function SRJ.processJournalTick(self, player, JMD, doReading)
     else
         if not self.modDataStoredComplete then
             self.modDataStoredComplete = true
-            local data = SRJ.modDataHandler.copyDataToJournal(player, JMD)
+            local srj = self.item:getModData()["SRJ"]
+            local data = SRJ.modDataHandler.copyDataToJournal(player, JMD, srj and srj.ledgerID)
             if data and #data > 0 then
                 for _, id in pairs(data) do
                     table.insert(self.changesBeingMade, id)

@@ -33,7 +33,12 @@ local function SRJ_getProgressAmounts(char, perk)
     local settledXP = (startingLevel > 0) and perk:getTotalXpForLevel(startingLevel) or 0
 
     local charReadXP = SRJ.ledger.getReadXPAny(char)
-    local readXP = (charReadXP and charReadXP[perkID]) or 0
+    local multi = SRJ.xpHandler.getOrStoreXPMultipliers(char)[perkID] or 1
+    local _, recoveryPercentage = SRJ.bSkillValid(perk)
+    local scale = recoveryPercentage * (SRJ.xpHandler.getSkillXPNormalizeScale(perkID) or 1)
+    local readJournalXP = (charReadXP and charReadXP[perkID]) or 0
+    local readFlatXP = (charReadXP and charReadXP.flat and charReadXP.flat[perkID]) or 0
+    local readXP = (scale > 0) and ((readJournalXP * multi + readFlatXP) / scale) or 0
 
     local remaining = math.max(totalXP - settledXP - deductedXP, 0)
     local greenXP = math.min(readXP, remaining)

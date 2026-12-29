@@ -23,6 +23,7 @@
     "IGUI_Rename": "이름 바꾸기",
     "IGUI_JournalXPUsedUp": "글씨가 너무 낡아서 읽을 수 없어요... (XP 소모)",
     "IGUI_CraftCategory_SkillJournal": "스킬 회복 일지",
+    "IGUI_CraftingCategories_SkillJournal": "스킬 회복 일지",
     "IGUI_ItemCat_SkillJournal": "스킬 일지",
     "IGUI_GainedXPText": "회복 가능한 XP",
     "IGUI_DeductedXP": "회복 불가능한 XP",

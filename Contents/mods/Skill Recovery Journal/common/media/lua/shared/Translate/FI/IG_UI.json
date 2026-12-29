@@ -23,6 +23,7 @@
     "IGUI_Rename": "Nimeä uudelleen",
     "IGUI_JournalXPUsedUp": "Kirjoitus on liian kulunut luettavaksi... (XP käytetty loppuun)",
     "IGUI_CraftCategory_SkillJournal": "Skill Recovery Journal",
+    "IGUI_CraftingCategories_SkillJournal": "Skill Recovery Journal",
     "IGUI_ItemCat_SkillJournal": "Taitopäiväkirja",
     "IGUI_GainedXPText": "Palautettava XP",
     "IGUI_DeductedXP": "Peruuttamaton XP",

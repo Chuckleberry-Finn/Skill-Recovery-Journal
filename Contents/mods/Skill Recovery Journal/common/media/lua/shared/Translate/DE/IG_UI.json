@@ -23,6 +23,7 @@
     "IGUI_Rename": "Umbenennen",
     "IGUI_JournalXPUsedUp": "Die Schrift ist zu abgenutzt, um sie zu lesen... (XP aufgebraucht)",
     "IGUI_CraftCategory_SkillJournal": "Skill Recovery Journal",
+    "IGUI_CraftingCategories_SkillJournal": "Skill Recovery Journal",
     "IGUI_ItemCat_SkillJournal": "Skill Journal",
     "IGUI_GainedXPText": "Wiederherstellbare XP",
     "IGUI_OLDXP_WARNING": "Warnung: Dieses Journal enthält ",

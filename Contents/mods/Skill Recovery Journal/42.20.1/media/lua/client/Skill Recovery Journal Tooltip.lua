@@ -2,6 +2,8 @@ require "ISUI/ISToolTipInv"
 
 local SRJ = require "Skill Recovery Journal Main"
 
+local biiActive = getActivatedMods():contains("EURY_ITEMINFO") or getActivatedMods():contains("\\EURY_ITEMINFO")
+
 local function SRJ_generateTooltip(JMD, player, itemObj)
 	local blankJournalTooltip = getText("IGUI_Tooltip_Empty").."\n"
 
@@ -222,66 +224,97 @@ local function wrapWarningMessage(itemObj, warnings, fontType, renamed)
 end
 
 
-local tooltipRenderOverTime = {item=nil,ticks=0}
-local ISToolTipInv_render = ISToolTipInv.render
-function ISToolTipInv:render()
-	if not ISContextMenu.instance or not ISContextMenu.instance.visibleCheck then
-		---@type InventoryItem
-		local itemObj = self.item
-		---@type IsoPlayer|IsoGameCharacter|IsoMovingObject
-		local player = self.tooltip:getCharacter()
+if not biiActive then
+	local tooltipRenderOverTime = {item=nil,ticks=0}
+	local ISToolTipInv_render = ISToolTipInv.render
+	function ISToolTipInv:render()
+		if not ISContextMenu.instance or not ISContextMenu.instance.visibleCheck then
+			---@type InventoryItem
+			local itemObj = self.item
+			---@type IsoPlayer|IsoGameCharacter|IsoMovingObject
+			local player = self.tooltip:getCharacter()
 
-		if tooltipRenderOverTime.item ~= itemObj then
-			tooltipRenderOverTime.item = itemObj
-			tooltipRenderOverTime.ticks = 1
-		end
-
-		if itemObj and player and instanceof(itemObj, "InventoryItem") and itemObj:getType() == "SkillRecoveryBoundJournal" then
-
-			local journalModData = SRJ.modDataHandler.getDisplayData(itemObj)
-
-			local tooltipStart, skillsRecord, warning = SRJ_generateTooltip(journalModData, player, itemObj)
-
-			local font = getCore():getOptionTooltipFont()
-			local fontType = fontDict[font] or UIFont.Medium
-			local fontHeight = getTextManager():getFontHeight(fontType)
-			local textWidth = math.max(getTextManager():MeasureStringX(fontType, tooltipStart),getTextManager():MeasureStringX(fontType, skillsRecord))
-			local textHeight = fontHeight
-
-			if skillsRecord then
-				textHeight=(textHeight*0.5)+getTextManager():MeasureStringY(fontType, skillsRecord)
+			if tooltipRenderOverTime.item ~= itemObj then
+				tooltipRenderOverTime.item = itemObj
+				tooltipRenderOverTime.ticks = 1
 			end
 
-			if tooltipRenderOverTime.item == itemObj then
-				tooltipRenderOverTime.ticks = tooltipRenderOverTime.ticks+1
-				if tooltipRenderOverTime.ticks < 15 then warning = false end
+			if itemObj and player and instanceof(itemObj, "InventoryItem") and itemObj:getType() == "SkillRecoveryBoundJournal" then
+
+				local journalModData = SRJ.modDataHandler.getDisplayData(itemObj)
+
+				local tooltipStart, skillsRecord, warning = SRJ_generateTooltip(journalModData, player, itemObj)
+
+				local font = getCore():getOptionTooltipFont()
+				local fontType = fontDict[font] or UIFont.Medium
+				local fontHeight = getTextManager():getFontHeight(fontType)
+				local textWidth = math.max(getTextManager():MeasureStringX(fontType, tooltipStart),getTextManager():MeasureStringX(fontType, skillsRecord))
+				local textHeight = fontHeight
+
+				if skillsRecord then
+					textHeight=(textHeight*0.5)+getTextManager():MeasureStringY(fontType, skillsRecord)
+				end
+
+				if tooltipRenderOverTime.item == itemObj then
+					tooltipRenderOverTime.ticks = tooltipRenderOverTime.ticks+1
+					if tooltipRenderOverTime.ticks < 15 then warning = false end
+				end
+
+				if warning then
+					local renamed = journalModData.renamedJournal
+					warning = wrappedWarningMessage[itemObj] or wrapWarningMessage(itemObj, warning, fontType, renamed)
+					textHeight = textHeight+fontHeight+getTextManager():MeasureStringY(fontType, warning)
+				end
+
+				textHeight=textHeight+(fontHeight*1.5)
+
+				local journalTooltipWidth = textWidth+fontBounds[font]
+				ISToolTipInv_render_Override(self,journalTooltipWidth)
+
+				local tooltipY = self.tooltip:getHeight()-1
+
+				if self.x > 1 and self.y > 1 then
+					local yoff = tooltipY + 8
+					local bgColor = self.backgroundColor
+					local bdrColor = self.borderColor
+
+					self:drawRect(0, tooltipY, journalTooltipWidth, textHeight, math.min(1,bgColor.a+0.4), bgColor.r, bgColor.g, bgColor.b)
+					self:drawRectBorder(0, tooltipY, journalTooltipWidth, textHeight, bdrColor.a, bdrColor.r, bdrColor.g, bdrColor.b)
+					drawDetailsTooltip(self, tooltipStart, skillsRecord, warning, 15, yoff, fontType)
+					yoff = yoff + 12
+				end
+			else
+				ISToolTipInv_render(self)
 			end
-
-			if warning then
-				local renamed = journalModData.renamedJournal
-				warning = wrappedWarningMessage[itemObj] or wrapWarningMessage(itemObj, warning, fontType, renamed)
-				textHeight = textHeight+fontHeight+getTextManager():MeasureStringY(fontType, warning)
-			end
-
-			textHeight=textHeight+(fontHeight*1.5)
-
-			local journalTooltipWidth = textWidth+fontBounds[font]
-			ISToolTipInv_render_Override(self,journalTooltipWidth)
-
-			local tooltipY = self.tooltip:getHeight()-1
-
-			if self.x > 1 and self.y > 1 then
-				local yoff = tooltipY + 8
-				local bgColor = self.backgroundColor
-				local bdrColor = self.borderColor
-
-				self:drawRect(0, tooltipY, journalTooltipWidth, textHeight, math.min(1,bgColor.a+0.4), bgColor.r, bgColor.g, bgColor.b)
-				self:drawRectBorder(0, tooltipY, journalTooltipWidth, textHeight, bdrColor.a, bdrColor.r, bdrColor.g, bdrColor.b)
-				drawDetailsTooltip(self, tooltipStart, skillsRecord, warning, 15, yoff, fontType)
-				yoff = yoff + 12
-			end
-		else
-			ISToolTipInv_render(self)
 		end
 	end
+else
+	local Controller = require("EuryTooltipController")
+	local provider = { priority = 100 }
+
+	function provider:getRows(ctx)
+		local itemObj = ctx.item
+		if not (itemObj and instanceof(itemObj, "InventoryItem") and itemObj:getType() == "SkillRecoveryBoundJournal") then return nil end
+
+		local journalModData = SRJ.modDataHandler.getDisplayData(itemObj)
+		local tooltipStart, skillsRecord, warning = SRJ_generateTooltip(journalModData, getPlayer(), itemObj)
+
+		local rows = {}
+		for line in (tooltipStart.."\n"..skillsRecord):gmatch("[^\n]+") do
+			table.insert(rows, { text = line })
+		end
+
+		if warning then
+			for _,msg in pairs(warning) do
+				table.insert(rows, { text = getText(msg), r = 0.9, g = 0.3, b = 0.3 })
+			end
+			if not journalModData.renamedJournal then
+				table.insert(rows, { text = getText("IGUI_Rename_Warning"), r = 0.9, g = 0.3, b = 0.3 })
+			end
+		end
+
+		return rows
+	end
+
+	Controller:registerProvider("SkillRecoveryJournal", provider)
 end

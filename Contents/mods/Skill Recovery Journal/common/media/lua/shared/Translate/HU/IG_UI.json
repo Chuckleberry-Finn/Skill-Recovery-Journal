@@ -23,6 +23,7 @@
     "IGUI_Rename": "Átnevezés",
     "IGUI_JournalXPUsedUp": "Az írás túlságosan elhasználódott az olvasáshoz... (az XP elhasználódott)",
     "IGUI_CraftCategory_SkillJournal": "Skill Recovery Journal",
+    "IGUI_CraftingCategories_SkillJournal": "Skill Recovery Journal",
     "IGUI_ItemCat_SkillJournal": "Skill Journal",
     "IGUI_GainedXPText": "Helyreállítható XP",
     "IGUI_DeductedXP": "Visszaállíthatatlan XP",

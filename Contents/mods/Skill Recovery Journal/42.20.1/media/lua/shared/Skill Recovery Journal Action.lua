@@ -328,6 +328,7 @@ function SkillRecoveryJournalAction:new(character, item, doReading, writingTool)
 
     -- ACTION SETUP
     o.gainedRecipes = {}
+    o.gainedMagazines = {}
 
     -- READING MODE
     if doReading then
@@ -337,8 +338,17 @@ function SkillRecoveryJournalAction:new(character, item, doReading, writingTool)
                 local learnedRecipes = JMD.learnedRecipes
                 if learnedRecipes then
                     for recipeID,_ in pairs(learnedRecipes) do
-                        if not character:isRecipeActuallyKnown(recipeID) then
+                        if not character:isRecipeActuallyKnown(recipeID) and not SRJ.isRecipeSkillLearned(recipeID) then
                             table.insert(o.gainedRecipes, recipeID)
+                        end
+                    end
+                end
+
+                local readMagazines = JMD.readMagazines
+                if readMagazines then
+                    for fullType,_ in pairs(readMagazines) do
+                        if not character:getAlreadyReadBook():contains(fullType) then
+                            table.insert(o.gainedMagazines, fullType)
                         end
                     end
                 end
@@ -355,6 +365,7 @@ function SkillRecoveryJournalAction:new(character, item, doReading, writingTool)
         if SandboxVars.SkillRecoveryJournal.RecoverRecipes == true then
             local learnedRecipes = JMD.learnedRecipes
             o.gainedRecipes = SRJ.getGainedRecipes(character, learnedRecipes)
+            o.gainedMagazines = SRJ.getGainedMagazines(character, JMD.readMagazines)
         end
 
         o.gainedSkills, o.flatGainedSkills = SRJ.calculateAllGainedSkills(character)
@@ -375,7 +386,7 @@ function SkillRecoveryJournalAction:new(character, item, doReading, writingTool)
         local gainedZKills, gainedSKills = SRJ.calculateGainedKills(JMD, character, false)
         local hasPendingKills = gainedZKills > 0 or gainedSKills > 0
 
-        if not o.gainedSkills and not o.flatGainedSkills and (#o.gainedRecipes <= 0) and not hasPendingKills then
+        if not o.gainedSkills and not o.flatGainedSkills and (#o.gainedRecipes <= 0) and (#o.gainedMagazines <= 0) and not hasPendingKills then
             sayText = "IGUI_PlayerText_DontHaveAnyXP"
 
             o.willWrite = false

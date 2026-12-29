@@ -5,7 +5,7 @@ module Base
         timedAction = Making,
 		time = 150,
         Tags = InHandCraft,
-        category = Skill Journal,
+        category = SkillJournal,
 
 		inputs
 		{

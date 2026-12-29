@@ -376,4 +376,21 @@ Fix: Reading a journal could set your zombie/survivor kills lower, down to the j
  - Reading now adds the journal's kills on top of your current kills, and tracks how many have been recovered so they aren't added again on later reads.
  - Characters that already read a journal before this fix (and have at least as many kills as it) won't have the kills added a second time.
 Fix: Transcribing could lower the zombie kills stored in a journal to your current count when only survivor kills were new (and vice versa).
+Fix: Ledgers lost track of journals for usernames with non-ASCII characters after a restart/reload, making the journals appear empty.
+ - Accented Latin characters (é, ñ, ü, etc) could also merge separate ledger entries together.
+ - CJK/Cyrillic/etc names saved before this fix are read back correctly now, accented Latin entries saved before this fix may still need a new journal.
+Fix: The red untranscribed XP section in the skill tooltip was inaccurate for characters with profession/trait XP multipliers, and didn't count recovered flat XP.
+Fix: The old readXP migration (from 9/3) could give a new character the previous character's read progress, blocking them from reading their journal.
+Fix: With 'Journal Used' enabled, transcribing into a journal you had already read only recorded part of your XP.
+Fix: Crafting menu category showing as IGUI_CraftingCategories_Skill Journal.
+Tweak: Invalid numbers (NaN/infinite) are saved to ledgers as 0 instead of making the whole ledger unreadable.
+Compatibility: Journal tooltip information now shows with Better Item Info (EURY_ITEMINFO) through its tooltip provider.
+Fix: With a recovery percentage below 100%, XP you got from reading a journal was reduced by the percentage again when you transcribed, so you'd see "nothing to add" until you earned a lot more XP.
+ - XP read from a journal is now written back as-is, only XP you earn yourself is reduced.
+ - Characters who read their journal before this update still have the old behaviour for that XP.
+Tweak: Recipe magazines you've read are now stored in the journal, reading the journal marks them as read and teaches their recipes.
+Tweak: Recipes the game teaches automatically at a skill level are no longer stored or taught by journals, they return with the skill.
+Added: Per-key rules for Track ModData Values, Key:add adds numbers together (once per journal) and Key:merge combines tables, plain keys still replace.
+ - Transcribing follows the same rules, :merge keeps entries only the journal has, :add collects the journal's value first if you haven't read it, so nothing already stored is lost.
+Fix: Track ModData Values erroring on keys holding a number, text or true/false instead of a table.
 [ ------ ]

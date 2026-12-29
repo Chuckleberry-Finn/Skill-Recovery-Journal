@@ -23,6 +23,7 @@
     "IGUI_Rename": "Omdøb",
     "IGUI_JournalXPUsedUp": "Skriften er for slidt til at læse... (XP brugt op)",
     "IGUI_CraftCategory_SkillJournal": "Færdighedsgendannelsesjournal",
+    "IGUI_CraftingCategories_SkillJournal": "Færdighedsgendannelsesjournal",
     "IGUI_ItemCat_SkillJournal": "Færdighedsjournal",
     "IGUI_GainedXPText": "Gendannes XP",
     "IGUI_DeductedXP": "Uoprettelig XP",
