@@ -394,3 +394,8 @@ Added: Per-key rules for Track ModData Values, Key:add adds numbers together (on
  - Transcribing follows the same rules, :merge keeps entries only the journal has, :add collects the journal's value first if you haven't read it, so nothing already stored is lost.
 Fix: Track ModData Values erroring on keys holding a number, text or true/false instead of a table.
 [ ------ ]
+
+[ 12/29/26 hotfix1 ]
+Fix: TV/VHS XP could still be transcribed with 'Transcribe TV XP' disabled when another mod wrapped the radio/TV handling.
+ - Only affects TV/VHS XP gained after this update, XP already gained can't be separated out.
+[ ------ ]

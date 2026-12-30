@@ -107,14 +107,20 @@ function SRJ_ModDataHandler.checkIfDeductedXP(player, perksType, XP)
 
 	SRJ_ModDataHandler.getFreeLevelsFromTraitsAndProfession(player)
 
-	local fN, lCF = nil, getCoroutineCallframeStack(getCurrentCoroutine(), 0)
-	local fD = lCF ~= nil and lCF and getFilenameOfCallframe(lCF)
-	local i = fD and fD:match('^.*()/')
-	fN = i and fD:sub(i+1):gsub(".lua", "")
+	local fromRadio = false
+	local currentCoroutine = getCurrentCoroutine()
+	for i = getCallframeTop(currentCoroutine) - 1, 0, -1 do
+		local callFrame = getCoroutineCallframeStack(currentCoroutine, i)
+		local fileName = callFrame and getFilenameOfCallframe(callFrame)
+		if fileName and fileName:match("ISRadioInteractions%.lua$") then
+			fromRadio = true
+			break
+		end
+	end
 
 	local perkID = perksType:getId()
 
-	if fN and fN == "ISRadioInteractions" then
+	if fromRadio then
 		local deductibleXP = SRJ_ModDataHandler.getDeductedXP(player)
 		deductibleXP[perkID] = (deductibleXP[perkID] or 0) + XP
 	end
