@@ -399,3 +399,10 @@ Fix: Track ModData Values erroring on keys holding a number, text or true/false 
 Fix: TV/VHS XP could still be transcribed with 'Transcribe TV XP' disabled when another mod wrapped the radio/TV handling.
  - Only affects TV/VHS XP gained after this update, XP already gained can't be separated out.
 [ ------ ]
+
+[ 12/31/26 hotfix2 ]
+Fix: TV/VHS XP, flat XP and read XP being forgotten or rolled back in multiplayer.
+ - The game sends the client's copy of the player's mod data to the server when changing the hotbar or favouriting a recipe, which replaced the server's copy.
+ - This caused TV/VHS XP to be transcribed later on, and could allow the same journal XP to be read again.
+ - The server now keeps the client's copy up to date, and read XP is kept in place while reading.
+[ ------ ]

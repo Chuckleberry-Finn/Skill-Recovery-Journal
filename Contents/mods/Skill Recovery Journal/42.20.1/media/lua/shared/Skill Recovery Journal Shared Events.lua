@@ -7,6 +7,8 @@ local function onCreatePlayer(id, player)
     if not isClient() then
         local readXP = SRJledger.getReadXP(player)
         sendServerCommand(player, "SkillRecoveryJournal", "readXP", {data = readXP})
+        sendServerCommand(player, "SkillRecoveryJournal", "deductedXP", {data = SRJmodHandler.getDeductedXP(player)})
+        sendServerCommand(player, "SkillRecoveryJournal", "flatXP", {data = SRJmodHandler.getFlatXP(player)})
         player:flagForHotSave()
     end
 end

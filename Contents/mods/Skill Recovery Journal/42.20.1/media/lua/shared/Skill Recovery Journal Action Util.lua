@@ -170,6 +170,7 @@ function SRJ.processJournalTick(self, player, JMD, doReading)
     readXP.kills = readXP.kills or {}
     readXP.recovered = readXP.recovered or {}
     readXP.recoveredFlat = readXP.recoveredFlat or {}
+    SRJ.modDataHandler.getPlayerModData(player).readXP = readXP
 
     if processXpMap then
         for perkID, perkXP in pairs(processXpMap) do

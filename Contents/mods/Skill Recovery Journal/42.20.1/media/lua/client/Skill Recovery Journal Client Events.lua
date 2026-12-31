@@ -104,6 +104,12 @@ local function OnServerWriteCommand(module, command, args)
         elseif command == "readXP" then
             local pMD = SRJ.modDataHandler.getPlayerModData(getPlayer())
             pMD.readXP = args.data
+        elseif command == "deductedXP" then
+            local pMD = SRJ.modDataHandler.getPlayerModData(getPlayer())
+            pMD.deductedXP = args.data
+        elseif command == "flatXP" then
+            local pMD = SRJ.modDataHandler.getPlayerModData(getPlayer())
+            pMD.flatXP = args.data
         end
     end
 end

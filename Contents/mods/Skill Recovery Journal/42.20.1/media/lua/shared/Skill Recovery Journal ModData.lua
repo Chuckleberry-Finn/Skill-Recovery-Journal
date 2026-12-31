@@ -123,6 +123,7 @@ function SRJ_ModDataHandler.checkIfDeductedXP(player, perksType, XP)
 	if fromRadio then
 		local deductibleXP = SRJ_ModDataHandler.getDeductedXP(player)
 		deductibleXP[perkID] = (deductibleXP[perkID] or 0) + XP
+		if isServer() then sendServerCommand(player, "SkillRecoveryJournal", "deductedXP", {data = deductibleXP}) end
 	end
 end
 
@@ -173,6 +174,7 @@ function SRJ_ModDataHandler.initFlatXPHook()
 			local perkID = perk:getId()
 			local flatXP = SRJ_ModDataHandler.getFlatXP(character)
 			flatXP[perkID] = (flatXP[perkID] or 0) + gained
+			if isServer() then sendServerCommand(character, "SkillRecoveryJournal", "flatXP", {data = flatXP}) end
 		end
 	end
 end

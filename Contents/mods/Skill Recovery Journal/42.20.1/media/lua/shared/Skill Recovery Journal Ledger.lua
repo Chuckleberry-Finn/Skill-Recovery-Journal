@@ -313,6 +313,7 @@ function SRJ_Ledger.migrateReadXPIfNeeded(player)
 
     pMD.readXP = merged
     pMD.SRJLifeStamp = nil
+    if isServer() then sendServerCommand(player, "SkillRecoveryJournal", "readXP", {data = merged}) end
 
     if u.readXP then
         u.readXP = nil
@@ -369,6 +370,7 @@ local function migrateLegacyJournal(item, player, srj)
         for perkID, xp in pairs(rec.flatGainedXP) do
             readXP.flat[perkID] = math.max(readXP.flat[perkID] or 0, xp)
         end
+        if isServer() then sendServerCommand(player, "SkillRecoveryJournal", "readXP", {data = readXP}) end
     end
 
     srj.ledgerID = ledgerID
